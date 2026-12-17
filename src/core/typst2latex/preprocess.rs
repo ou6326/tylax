@@ -122,7 +122,9 @@ impl<'a> MacroExpander<'a> {
             // Context-dependent expressions retain their local scope and source.
             SyntaxKind::Contextual => get_node_full_text(node),
             // Skip let bindings and show rules in output
-            SyntaxKind::LetBinding | SyntaxKind::ShowRule => String::new(),
+            SyntaxKind::LetBinding | SyntaxKind::ShowRule | SyntaxKind::ModuleImport => {
+                String::new()
+            }
             SyntaxKind::Named => self.expand_named_arg(node),
 
             // Function call - check if it's a defined macro
@@ -358,7 +360,10 @@ impl<'a> MacroExpander<'a> {
             // Check for Hash followed by ShowRule/LetBinding - skip both
             if child.kind() == SyntaxKind::Hash && i + 1 < children.len() {
                 let next = &children[i + 1];
-                if matches!(next.kind(), SyntaxKind::ShowRule | SyntaxKind::LetBinding) {
+                if matches!(
+                    next.kind(),
+                    SyntaxKind::ShowRule | SyntaxKind::LetBinding | SyntaxKind::ModuleImport
+                ) {
                     // Skip both Hash and the rule
                     i += 2;
                     continue;

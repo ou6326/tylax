@@ -1482,6 +1482,10 @@ pub fn convert_markup_node(node: &SyntaxNode, ctx: &mut ConvertContext) {
         SyntaxKind::ShowRule => {
             // Do nothing
         }
+        // `#import` only brings names into scope and has no LaTeX output.
+        // Without this arm the default case walks its children and prints
+        // the module path and imported names as body text.
+        SyntaxKind::ModuleImport => {}
 
         // Handle identifiers that might be content
         SyntaxKind::Ident => {
