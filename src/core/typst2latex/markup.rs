@@ -1610,6 +1610,54 @@ pub fn convert_markup_node(node: &SyntaxNode, ctx: &mut ConvertContext) {
     }
 }
 
+/// If `node` is an alignment expression (`left`, `horizon`, `center + top`,
+/// possibly parenthesized), returns its horizontal component (`None` for a
+/// purely vertical alignment). Returns `None` for anything else.
+fn alignment_expr_horizontal(node: &SyntaxNode) -> Option<Option<&'static str>> {
+    const HORIZ: [&str; 5] = ["left", "center", "right", "start", "end"];
+    const VERT: [&str; 3] = ["top", "horizon", "bottom"];
+    match node.kind() {
+        SyntaxKind::Ident => {
+            let text = node.text();
+            if let Some(h) = HORIZ.iter().find(|h| **h == text.as_str()) {
+                Some(Some(*h))
+            } else if VERT.contains(&text.as_str()) {
+                Some(None)
+            } else {
+                None
+            }
+        }
+        SyntaxKind::Parenthesized => node
+            .children()
+            .find(|c| {
+                !c.kind().is_trivia()
+                    && !matches!(c.kind(), SyntaxKind::LeftParen | SyntaxKind::RightParen)
+            })
+            .and_then(alignment_expr_horizontal),
+        SyntaxKind::Binary => {
+            let mut operands = Vec::new();
+            for child in node.children() {
+                match child.kind() {
+                    SyntaxKind::Plus => {}
+                    kind if kind.is_trivia() => {}
+                    _ if child.kind() == SyntaxKind::Ident
+                        || child.kind() == SyntaxKind::Parenthesized
+                        || child.kind() == SyntaxKind::Binary =>
+                    {
+                        operands.push(alignment_expr_horizontal(child)?);
+                    }
+                    _ => return None,
+                }
+            }
+            if operands.len() != 2 {
+                return None;
+            }
+            Some(operands[0].or(operands[1]))
+        }
+        _ => None,
+    }
+}
+
 /// Literal path of a `#include "..."` (`ModuleInclude`). `None` for a
 /// non-literal target (e.g. a variable), which is skipped rather than emitted
 /// as garbage text.
@@ -1847,22 +1895,24 @@ fn handle_special_markup_func(func_name: &str, children: &[&SyntaxNode], ctx: &m
 
         // Alignment
         "center" | "align" => {
-            // Check arguments to see if it's align(center, ...) or just center(...)
+            // Check arguments to see if it's align(center, ...) or just center(...).
+            // The alignment may be 2D (`center + horizon`); only its horizontal
+            // part picks the LaTeX environment, and the whole expression is
+            // skipped below so it never reaches the output as text.
             let mut alignment = "center";
 
             if func_name == "align" {
                 if let Some(args) = children.get(1) {
-                    let arg_children: Vec<_> = args.children().collect();
-                    for child in arg_children.iter() {
-                        if child.kind() == SyntaxKind::Ident {
-                            let text = child.text().to_string();
-                            if text == "left" || text == "start" {
-                                alignment = "flushleft";
-                            } else if text == "right" || text == "end" {
-                                alignment = "flushright";
-                            } else if text == "center" {
-                                alignment = "center";
-                            }
+                    for child in args.children() {
+                        if let Some(horiz) = alignment_expr_horizontal(child) {
+                            alignment = match horiz {
+                                Some("left") | Some("start") => "flushleft",
+                                Some("right") | Some("end") => "flushright",
+                                Some(_) => "center",
+                                // Purely vertical: Typst keeps the default
+                                // horizontal alignment, which is `start`.
+                                None => "flushleft",
+                            };
                         }
                     }
                 }
@@ -1879,12 +1929,7 @@ fn handle_special_markup_func(func_name: &str, children: &[&SyntaxNode], ctx: &m
                 let arg_children: Vec<_> = args.children().collect();
                 for child in arg_children.iter() {
                     // Better approach: filter out the alignment keyword if we found one
-                    let is_alignment_keyword = child.kind() == SyntaxKind::Ident
-                        && (child.text() == "center"
-                            || child.text() == "left"
-                            || child.text() == "right"
-                            || child.text() == "start"
-                            || child.text() == "end");
+                    let is_alignment_keyword = alignment_expr_horizontal(child).is_some();
 
                     if func_name == "align" && is_alignment_keyword {
                         continue;
