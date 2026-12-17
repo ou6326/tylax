@@ -2778,6 +2778,9 @@ impl MiniEval {
                 Some(VertAlign::Horizon),
             ))),
 
+            // Typst's predefined colors
+            _ if named_color(name).is_some() => Ok(Value::Color(named_color(name).unwrap())),
+
             // Direction constants
             "ltr" => Ok(Value::Direction(Direction::Ltr)),
             "rtl" => Ok(Value::Direction(Direction::Rtl)),
@@ -4938,6 +4941,33 @@ fn eval_numeric(numeric: ast::Numeric) -> Value {
         ast::Unit::Fr => Value::Fraction(value),
         ast::Unit::Percent => Value::Ratio(value / 100.0),
     }
+}
+
+/// The named colors Typst predefines in its global scope (`red`, `blue`, ...).
+fn named_color(name: &str) -> Option<super::value::Color> {
+    use super::value::Color;
+    let (r, g, b) = match name {
+        "black" => (0x00, 0x00, 0x00),
+        "gray" => (0xaa, 0xaa, 0xaa),
+        "silver" => (0xdd, 0xdd, 0xdd),
+        "white" => (0xff, 0xff, 0xff),
+        "navy" => (0x00, 0x1f, 0x3f),
+        "blue" => (0x00, 0x74, 0xd9),
+        "aqua" => (0x7f, 0xdb, 0xff),
+        "teal" => (0x39, 0xcc, 0xcc),
+        "eastern" => (0x23, 0x9d, 0xad),
+        "purple" => (0xb1, 0x0d, 0xc9),
+        "fuchsia" => (0xf0, 0x12, 0xbe),
+        "maroon" => (0x85, 0x14, 0x4b),
+        "red" => (0xff, 0x41, 0x36),
+        "orange" => (0xff, 0x85, 0x1b),
+        "yellow" => (0xff, 0xdc, 0x00),
+        "olive" => (0x3d, 0x99, 0x70),
+        "green" => (0x2e, 0xcc, 0x40),
+        "lime" => (0x01, 0xff, 0x70),
+        _ => return None,
+    };
+    Some(Color::rgb(r, g, b))
 }
 
 #[cfg(test)]

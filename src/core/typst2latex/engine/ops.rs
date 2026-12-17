@@ -114,6 +114,25 @@ pub fn add(lhs: Value, rhs: Value) -> EvalResult<Value> {
         // Length addition
         (Length(a), Length(b)) => Length(super::value::Length::Sum(Box::new(a), Box::new(b))),
 
+        // Relative length: `50% + 1pt`
+        (Ratio(r), Length(l)) => Length(super::value::Length::Sum(
+            Box::new(super::value::Length::Ratio(r)),
+            Box::new(l),
+        )),
+        (Length(l), Ratio(r)) => Length(super::value::Length::Sum(
+            Box::new(l),
+            Box::new(super::value::Length::Ratio(r)),
+        )),
+
+        // Stroke shorthand: `1pt + red` is a stroke with that thickness and paint.
+        (Length(thickness), Color(paint)) | (Color(paint), Length(thickness)) => {
+            stroke_dict(Length(thickness), Color(paint))
+        }
+
+        // 2D alignment: `center + horizon`. Typst rejects two alignments on
+        // the same axis, and so do we.
+        (Alignment(a), Alignment(b)) => Alignment(add_alignments(a, b)?),
+
         // Ratio addition
         (Ratio(a), Ratio(b)) => Ratio(a + b),
 
@@ -152,6 +171,34 @@ pub fn add(lhs: Value, rhs: Value) -> EvalResult<Value> {
             )))
         }
     })
+}
+
+/// The stroke a `length + color` sum stands for, as the equivalent dictionary.
+fn stroke_dict(thickness: Value, paint: Value) -> Value {
+    let mut dict = indexmap::IndexMap::new();
+    dict.insert("paint".to_string(), paint);
+    dict.insert("thickness".to_string(), thickness);
+    Value::Dict(dict)
+}
+
+fn add_alignments(
+    a: super::value::Alignment,
+    b: super::value::Alignment,
+) -> EvalResult<super::value::Alignment> {
+    if a.horiz.is_some() && b.horiz.is_some() {
+        return Err(EvalError::invalid_op(
+            "cannot add two horizontal alignments".to_string(),
+        ));
+    }
+    if a.vert.is_some() && b.vert.is_some() {
+        return Err(EvalError::invalid_op(
+            "cannot add two vertical alignments".to_string(),
+        ));
+    }
+    Ok(super::value::Alignment::new(
+        a.horiz.or(b.horiz),
+        a.vert.or(b.vert),
+    ))
 }
 
 /// Subtract two values.
