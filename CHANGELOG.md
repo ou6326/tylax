@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **L2T macro expansion**: thousands of macro or environment definitions, `\expandafter` or `\csname` uses no longer overflow the stack.
 - **L2T macro expansion**: a macro defined under `\makeatletter` no longer glues letters onto the following command (`\alpha x` came out as `\alphax`).
 - **T2L package imports**: a `#import "@preview/..."` that cannot be loaded no longer aborts evaluation for the whole document. It is skipped with a warning, so `#let` and `#for` after it still expand, and the import itself no longer appears in the LaTeX body (including with `--no-eval`).
+- **T2L evaluation**: `length + color` strokes (`0.5pt + blue`), 2D alignments (`center + horizon`), relative lengths (`50% + 2pt`) and Typst's named colors (`red`, `blue`, ...) now evaluate instead of aborting evaluation for the whole document. `align(...)` with a 2D alignment no longer prints the alignment as body text.
 
 ## [0.3.8] - 2026-09-14
 
