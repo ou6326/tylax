@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **L2T macro expansion**: `with_max_tokens` counts only tokens produced by expansion, so long documents no longer hit `TokenLimitExceeded` at the bottom of the page; exponential expansion is still stopped with a warning.
 - **L2T macro expansion**: thousands of macro or environment definitions, `\expandafter` or `\csname` uses no longer overflow the stack.
 - **L2T macro expansion**: a macro defined under `\makeatletter` no longer glues letters onto the following command (`\alpha x` came out as `\alphax`).
+- **T2L package imports**: a `#import "@preview/..."` that cannot be loaded no longer aborts evaluation for the whole document. It is skipped with a warning, so `#let` and `#for` after it still expand, and the import itself no longer appears in the LaTeX body (including with `--no-eval`).
 
 ## [0.3.8] - 2026-09-14
 

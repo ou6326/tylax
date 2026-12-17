@@ -2573,6 +2573,16 @@ impl MiniEval {
         Ok(())
     }
 
+    /// Whether a `@namespace/name:version` package import can be loaded from
+    /// the VFS (a library caller may preload packages into an in-memory VFS).
+    fn package_import_available(&self, path: &str) -> bool {
+        let base = self.current_file.as_deref().unwrap_or("");
+        self.vfs
+            .resolve(base, path)
+            .map(|resolved| self.vfs.exists(&resolved))
+            .unwrap_or(false)
+    }
+
     /// Evaluate a module import.
     fn eval_import(&mut self, import: ast::ModuleImport) -> EvalResult<Value> {
         let source_expr = import.source();
@@ -2582,6 +2592,18 @@ impl MiniEval {
             return Ok(Value::None);
         }
         let path = source_val.as_str()?;
+
+        // A package import (`@preview/name:version`) that the VFS cannot
+        // supply has no source to evaluate. Failing here would abort MiniEval
+        // for the whole document, so every `#let` and `#for` after the import
+        // would be lost. Skip it with a warning instead; names it would have
+        // provided stay undefined, which later lookups already tolerate.
+        if path.starts_with('@') && !self.package_import_available(path) {
+            self.warn(format!(
+                "package import `{path}` is not evaluated; anything it defines is left unconverted"
+            ));
+            return Ok(Value::None);
+        }
 
         let resolved_path = self.prepare_vfs_target(path, "module import")?;
 
